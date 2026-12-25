@@ -14,6 +14,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -30,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -288,10 +292,10 @@ private fun DesignScreen(
                 Text(design.name, color = Color(0xFF7C8492), fontSize = 13.sp)
             }
         }
-        androidx.compose.foundation.rememberScrollState().let { scroll ->
+        rememberScrollState().let { scroll ->
             Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)
                 .clip(RoundedCornerShape(24.dp)).background(Color.White)
-                .padding(14.dp)) {
+                .verticalScroll(scroll).padding(14.dp)) {
                 CardArtwork(item, Modifier.fillMaxWidth().height(190.dp))
                 Spacer(Modifier.height(18.dp))
                 Text("Фотографии", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -306,7 +310,16 @@ private fun DesignScreen(
                 Text("Личная фотография", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text("Добавить фотографию карты (опционально)", color = Color(0xFF697181), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                if (personalPhotoUri != null) Text("Фотография добавлена", color = Color(0xFF16865B), fontSize = 12.sp)
+                if (personalPhotoUri != null) {
+                    AsyncImage(
+                        model = personalPhotoUri,
+                        contentDescription = "Личная фотография карты",
+                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("Личная фотография добавлена", color = Color(0xFF16865B), fontSize = 12.sp)
+                }
                 OutlinedButton(
                     onClick = { photoPicker.launch(arrayOf("image/*")) },
                     modifier = Modifier.fillMaxWidth(),
