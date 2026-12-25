@@ -27,6 +27,7 @@ private val cardQuizImages = listOf(
 
 @Composable
 fun QuizScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var stickersSelected by remember { mutableStateOf(false) }
     val answers = remember { mutableStateMapOf<String, String>() }
     val images = if (stickersSelected) emptyList() else cardQuizImages
@@ -92,7 +93,7 @@ fun QuizScreen(onBack: () -> Unit) {
                             putExtra(android.content.Intent.EXTRA_TEXT, report)
                         }
                         // Share sheet is launched by the hosting activity through the current context.
-                        androidx.compose.ui.platform.LocalContext.current.startActivity(android.content.Intent.createChooser(intent, "Отправить ответы"))
+                        context.startActivity(android.content.Intent.createChooser(intent, "Отправить ответы"))
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(15.dp)
