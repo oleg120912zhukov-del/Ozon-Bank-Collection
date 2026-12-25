@@ -56,26 +56,32 @@ data class Design(
     val backAsset: String? = null
 )
 
-private val sampleCards = listOf(
-    CatalogItem("classic", "Классическая", "Базовая карта Ozon Банка", listOf(
-        Design("classic-red", "Красная", "Красный абстрактный рисунок с динамичными мазками."),
-        Design("classic-leopard", "Леопард", "Фактурный дизайн с леопардовым принтом."),
-        Design("classic-mountain", "Гора", "Горный пейзаж в розово-фиолетовой палитре."),
-        Design("classic-comet", "Комета", "Яркий мультяшный дизайн с кометой на синем фоне."),
-        Design("classic-aurora", "Северное сияние", "Зелёное северное сияние над тёмным горизонтом."),
-        Design("classic-nature", "Природа", "Иллюстрация с растениями, птицей и цветами."),
-        Design("classic-planet", "Планета", "Розовая планета и зелёная звезда на синем фоне."),
-        Design("classic-ice", "Лёд", "Абстрактная ледяная фактура в холодных голубых оттенках.")
-    )),
-    CatalogItem("birch", "Берёза", "Дизайн с берёзовыми стволами", listOf(
-        Design("birch-black", "Берёзовая роща", "Белые берёзовые стволы на чёрном фоне.")
-    ))
-)
-private val sampleStickers = listOf(
-    CatalogItem("sticker", "Платёжный стикер", "Стикер Ozon Банка", listOf(
-        Design("sticker-rooster", "Петушок", "Красный прозрачный стикер в форме петушка.")
-    ), true)
-)
+private fun loadCatalog(context: android.content.Context): Pair<List<CatalogItem>, List<CatalogItem>> {
+    val root = org.json.JSONObject(context.assets.open("catalog.json").bufferedReader().use { it.readText() })
+    fun parseItems(key: String, sticker: Boolean): List<CatalogItem> {
+        val array = root.getJSONArray(key)
+        return (0 until array.length()).map { index ->
+            val obj = array.getJSONObject(index)
+            val designsJson = obj.getJSONArray("designs")
+            val designs = (0 until designsJson.length()).map { designIndex ->
+                val design = designsJson.getJSONObject(designIndex)
+                Design(
+                    id = design.getString("id"),
+                    name = design.getString("name"),
+                    description = design.optString("description", "")
+                )
+            }
+            CatalogItem(
+                id = obj.getString("id"),
+                name = obj.getString("name"),
+                description = obj.optString("description", ""),
+                designs = designs,
+                isSticker = sticker
+            )
+        }
+    }
+    return parseItems("cards", false) to parseItems("stickers", true)
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +106,8 @@ private fun OzonApp() {
     } }
     fun saveOwned() { prefs.edit().putStringSet("owned_ids", owned.toSet()).apply() }
     fun savePersonalPhotos() { prefs.edit().putStringSet("personal_photos", personalPhotos.map { it.key + "|" + it.value }.toSet()).apply() }
-    val items = if (section) sampleStickers else sampleCards
+    val catalog = remember { loadCatalog(context) }
+    val items = if (section) catalog.second else catalog.first
 
     MaterialTheme(
         colorScheme = lightColorScheme(
