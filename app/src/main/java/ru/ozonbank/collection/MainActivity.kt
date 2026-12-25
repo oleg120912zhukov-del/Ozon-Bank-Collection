@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
 private fun OzonApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var section by remember { mutableStateOf(false) }
+    var quizOpen by remember { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<CatalogItem?>(null) }
     var selectedDesign by remember { mutableStateOf<Design?>(null) }
     val prefs = remember { context.getSharedPreferences("ozon_collection", android.content.Context.MODE_PRIVATE) }
@@ -117,7 +118,9 @@ private fun OzonApp() {
         )
     ) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F6FA)) {
-            AnimatedContent(
+            if (quizOpen) {
+                QuizScreen(onBack = { quizOpen = false })
+            } else AnimatedContent(
                 targetState = Triple(section, selectedItem?.id, selectedDesign?.id),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "navigation"
@@ -158,6 +161,7 @@ private fun OzonApp() {
                         items = items,
                         owned = owned,
                         onSection = { section = it },
+                        onQuiz = { quizOpen = true },
                         onOpen = { item ->
                             selectedItem = item
                             if (item.designs.size == 1) selectedDesign = item.designs.first()
@@ -175,6 +179,7 @@ private fun HomeScreen(
     items: List<CatalogItem>,
     owned: List<String>,
     onSection: (Boolean) -> Unit,
+    onQuiz: () -> Unit,
     onOpen: (CatalogItem) -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -189,7 +194,11 @@ private fun HomeScreen(
             SectionTab("Карты", !stickerMode, Modifier.weight(1f)) { onSection(false) }
             SectionTab("Стикеры", stickerMode, Modifier.weight(1f)) { onSection(true) }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onQuiz, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Text("Пройти тест по фотографиям")
+        }
+        Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text(if (stickerMode) "Платёжные стикеры" else "Банковские карты", fontSize = 22.sp, fontWeight = FontWeight.Bold)
