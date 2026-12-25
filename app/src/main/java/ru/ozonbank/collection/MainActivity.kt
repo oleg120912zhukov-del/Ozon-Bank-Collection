@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -84,7 +86,16 @@ private fun OzonApp() {
     var section by remember { mutableStateOf(false) }
     var selectedItem by remember { mutableStateOf<CatalogItem?>(null) }
     var selectedDesign by remember { mutableStateOf<Design?>(null) }
-    val owned = remember { mutableStateListOf<String>() }
+    val prefs = remember { context.getSharedPreferences("ozon_collection", android.content.Context.MODE_PRIVATE) }
+    val owned = remember { mutableStateListOf<String>().apply { addAll(prefs.getStringSet("owned_ids", emptySet()) ?: emptySet()) } }
+    val personalPhotos = remember { mutableStateMapOf<String, String>().apply {
+        putAll(prefs.getStringSet("personal_photos", emptySet())?.mapNotNull {
+            val parts = it.split("|", limit = 2)
+            if (parts.size == 2) parts[0] to parts[1] else null
+        }?.toMap() ?: emptyMap())
+    } }
+    fun saveOwned() { prefs.edit().putStringSet("owned_ids", owned.toSet()).apply() }
+    fun savePersonalPhotos() { prefs.edit().putStringSet("personal_photos", personalPhotos.map { it.key + "|" + it.value }.toSet()).apply() }
     val items = if (section) sampleStickers else sampleCards
 
     MaterialTheme(
@@ -107,7 +118,16 @@ private fun OzonApp() {
                             design = selectedDesign!!,
                             isOwned = owned.contains(selectedDesign!!.id),
                             onBack = { selectedDesign = null },
-                            onOwn = { if (!owned.contains(selectedDesign!!.id)) owned.add(selectedDesign!!.id) },
+                            personalPhotoUri = personalPhotos[selectedDesign!!.id],
+                            onPhotoSelected = { uri ->
+                                try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                                personalPhotos[selectedDesign!!.id] = uri.toString()
+                                savePersonalPhotos()
+                            },
+                            onOwn = {
+                                if (!owned.contains(selectedDesign!!.id)) owned.add(selectedDesign!!.id)
+                                saveOwned()
+                            },
                             onOrder = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ORDER_URL))) }
                         )
                     target.second != null && selectedItem != null ->
@@ -250,10 +270,15 @@ private fun DesignScreen(
     item: CatalogItem,
     design: Design,
     isOwned: Boolean,
+    personalPhotoUri: String?,
+    onPhotoSelected: (Uri) -> Unit,
     onBack: () -> Unit,
     onOwn: () -> Unit,
     onOrder: () -> Unit
 ) {
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onPhotoSelected(uri)
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -279,8 +304,16 @@ private fun DesignScreen(
                 Text(design.description, color = Color(0xFF697181), fontSize = 14.sp)
                 Spacer(Modifier.height(18.dp))
                 Text("Личная фотография", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Добавить фотографию своей карты можно после получения. Эта фотография не заменяет изображения каталога.",
-                    color = Color(0xFF697181), fontSize = 13.sp)
+                Text("Добавить фотографию карты (опционально)", color = Color(0xFF697181), fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                if (personalPhotoUri != null) Text("Фотография добавлена", color = Color(0xFF16865B), fontSize = 12.sp)
+                OutlinedButton(
+                    onClick = { photoPicker.launch(arrayOf("image/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text(if (personalPhotoUri == null) "Выбрать фотографию" else "Изменить фотографию") }
+                Text("Личное фото хранится отдельно и не заменяет общие изображения каталога.",
+                    color = Color(0xFF9BA4B3), fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(10.dp))
