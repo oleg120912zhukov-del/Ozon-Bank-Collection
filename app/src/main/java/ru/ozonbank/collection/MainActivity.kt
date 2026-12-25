@@ -1,0 +1,309 @@
+package ru.ozonbank.collection
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private const val ORDER_URL = "https://ozon.ru/fintech/promo/ref/OAAG0NYEZ"
+
+data class CatalogItem(
+    val id: String,
+    val name: String,
+    val description: String,
+    val designs: List<Design>,
+    val isSticker: Boolean = false
+)
+data class Design(
+    val id: String,
+    val name: String,
+    val description: String,
+    val frontAsset: String? = null,
+    val chipAsset: String? = null,
+    val backAsset: String? = null
+)
+
+private val sampleCards = listOf(
+    CatalogItem("classic", "Классическая", "Базовая карта Ozon Банка", listOf(
+        Design("classic-red", "Красная", "Красный абстрактный рисунок с динамичными мазками."),
+        Design("classic-leopard", "Леопард", "Фактурный дизайн с леопардовым принтом."),
+        Design("classic-mountain", "Гора", "Горный пейзаж в розово-фиолетовой палитре."),
+        Design("classic-comet", "Комета", "Яркий мультяшный дизайн с кометой на синем фоне."),
+        Design("classic-aurora", "Северное сияние", "Зелёное северное сияние над тёмным горизонтом."),
+        Design("classic-nature", "Природа", "Иллюстрация с растениями, птицей и цветами."),
+        Design("classic-planet", "Планета", "Розовая планета и зелёная звезда на синем фоне."),
+        Design("classic-ice", "Лёд", "Абстрактная ледяная фактура в холодных голубых оттенках.")
+    )),
+    CatalogItem("birch", "Берёза", "Дизайн с берёзовыми стволами", listOf(
+        Design("birch-black", "Берёзовая роща", "Белые берёзовые стволы на чёрном фоне.")
+    ))
+)
+private val sampleStickers = listOf(
+    CatalogItem("sticker", "Платёжный стикер", "Стикер Ozon Банка", listOf(
+        Design("sticker-rooster", "Петушок", "Красный прозрачный стикер в форме петушка.")
+    ), true)
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { OzonApp() }
+    }
+}
+
+@Composable
+private fun OzonApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var section by remember { mutableStateOf(false) }
+    var selectedItem by remember { mutableStateOf<CatalogItem?>(null) }
+    var selectedDesign by remember { mutableStateOf<Design?>(null) }
+    val owned = remember { mutableStateListOf<String>() }
+    val items = if (section) sampleStickers else sampleCards
+
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Color(0xFF1769F5),
+            background = Color(0xFFF5F6FA),
+            surface = Color.White
+        )
+    ) {
+        Surface(Modifier.fillMaxSize(), color = Color(0xFFF5F6FA)) {
+            AnimatedContent(
+                targetState = Triple(section, selectedItem?.id, selectedDesign?.id),
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "navigation"
+            ) { target ->
+                when {
+                    target.third != null && selectedDesign != null && selectedItem != null ->
+                        DesignScreen(
+                            item = selectedItem!!,
+                            design = selectedDesign!!,
+                            isOwned = owned.contains(selectedDesign!!.id),
+                            onBack = { selectedDesign = null },
+                            onOwn = { if (!owned.contains(selectedDesign!!.id)) owned.add(selectedDesign!!.id) },
+                            onOrder = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ORDER_URL))) }
+                        )
+                    target.second != null && selectedItem != null ->
+                        if (selectedItem!!.designs.size > 1) DesignPicker(
+                            item = selectedItem!!,
+                            owned = owned,
+                            onBack = { selectedItem = null },
+                            onSelect = { selectedDesign = it }
+                        ) else {
+                            LaunchedEffect(selectedItem!!.id) { selectedDesign = selectedItem!!.designs.first() }
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    else -> HomeScreen(
+                        stickerMode = section,
+                        items = items,
+                        owned = owned,
+                        onSection = { section = it },
+                        onOpen = { item ->
+                            selectedItem = item
+                            if (item.designs.size == 1) selectedDesign = item.designs.first()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    stickerMode: Boolean,
+    items: List<CatalogItem>,
+    owned: List<String>,
+    onSection: (Boolean) -> Unit,
+    onOpen: (CatalogItem) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(24.dp))
+        Text("ozon банк", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF151923))
+        Text("Твоя коллекция", color = Color(0xFF777E8D), fontSize = 14.sp)
+        Spacer(Modifier.height(22.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            SectionTab("Карты", !stickerMode, Modifier.weight(1f)) { onSection(false) }
+            SectionTab("Стикеры", stickerMode, Modifier.weight(1f)) { onSection(true) }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text(if (stickerMode) "Платёжные стикеры" else "Банковские карты", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("${items.size} моделей · ${owned.size} в коллекции", color = Color(0xFF858B98), fontSize = 12.sp)
+            }
+            Icon(if (stickerMode) Icons.Rounded.StickyNote2 else Icons.Rounded.CollectionsBookmark, null, tint = Color(0xFF1769F5))
+        }
+        Spacer(Modifier.height(14.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(bottom = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(items) { item ->
+                val count = item.designs.count { owned.contains(it.id) }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)
+                        .clickable { onOpen(item) }.padding(10.dp)
+                ) {
+                    CardArtwork(item, Modifier.fillMaxWidth().height(116.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(item.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("${item.designs.size} дизайн(а)", color = Color(0xFF858B98), fontSize = 12.sp)
+                    if (count > 0) Text("В коллекции: $count", color = Color(0xFF16865B), fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTab(label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(if (active) Color(0xFF1769F5) else Color.Transparent)
+        .clickable(onClick = onClick).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = if (active) Color.White else Color(0xFF6F7786), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun CardArtwork(item: CatalogItem, modifier: Modifier = Modifier) {
+    val colors = when (item.id) {
+        "birch" -> listOf(Color(0xFF17191D), Color(0xFF55585B))
+        "sticker" -> listOf(Color(0xFFFF7770), Color(0xFFB91F2D))
+        else -> listOf(Color(0xFF2386F8), Color(0xFF173DBB))
+    }
+    Box(modifier.clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(colors)).padding(12.dp)) {
+        Text("ozon банк", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(if (item.isSticker) "STICKER" else "МИР", color = Color.White.copy(alpha = .8f),
+            fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+@Composable
+private fun DesignPicker(
+    item: CatalogItem,
+    owned: List<String>,
+    onBack: () -> Unit,
+    onSelect: (Design) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Назад") }
+            Text(item.name, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Выбери дизайн карты", color = Color(0xFF7C8492))
+        Spacer(Modifier.height(16.dp))
+        LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(item.designs) { design ->
+                Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White)
+                    .clickable { onSelect(design) }.padding(10.dp)) {
+                    Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF287AF0), Color(0xFF172E9A)))),
+                        contentAlignment = Alignment.Center) {
+                        Text("ozon банк", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(design.name, fontWeight = FontWeight.SemiBold)
+                    if (owned.contains(design.id)) Text("Есть в коллекции", color = Color(0xFF16865B), fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesignScreen(
+    item: CatalogItem,
+    design: Design,
+    isOwned: Boolean,
+    onBack: () -> Unit,
+    onOwn: () -> Unit,
+    onOrder: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Назад") }
+            Column {
+                Text(item.name, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(design.name, color = Color(0xFF7C8492), fontSize = 13.sp)
+            }
+        }
+        androidx.compose.foundation.rememberScrollState().let { scroll ->
+            Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)
+                .clip(RoundedCornerShape(24.dp)).background(Color.White)
+                .padding(14.dp)) {
+                CardArtwork(item, Modifier.fillMaxWidth().height(190.dp))
+                Spacer(Modifier.height(18.dp))
+                Text("Фотографии", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PhotoPlaceholder("Чип", Modifier.weight(1f))
+                    PhotoPlaceholder("Обратная сторона", Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Описание дизайна", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(design.description, color = Color(0xFF697181), fontSize = 14.sp)
+                Spacer(Modifier.height(18.dp))
+                Text("Личная фотография", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Добавить фотографию своей карты можно после получения. Эта фотография не заменяет изображения каталога.",
+                    color = Color(0xFF697181), fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onOwn, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) {
+                Text(if (isOwned) "Уже есть ✓" else "У меня есть")
+            }
+            OutlinedButton(onClick = onOrder, modifier = Modifier.weight(1f), shape = RoundedCornerShape(15.dp)) {
+                Text("Заказать")
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun PhotoPlaceholder(label: String, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFF2F4F8)).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(78.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.CreditCard, null, tint = Color(0xFF9BA4B3), modifier = Modifier.size(32.dp))
+        }
+        Text(label, fontSize = 12.sp, color = Color(0xFF697181))
+        Text("Фото добавит автор каталога", fontSize = 9.sp, color = Color(0xFF9BA4B3))
+    }
+}
