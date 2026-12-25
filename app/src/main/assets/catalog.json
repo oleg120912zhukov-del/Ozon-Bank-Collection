@@ -1,0 +1,22 @@
+{
+  "cards": [
+    {"id":"classic","name":"Классическая","description":"Базовая карта Ozon Банка","designs":[
+      {"id":"classic-red","name":"Красная","description":"Красный абстрактный рисунок с динамичными мазками."},
+      {"id":"classic-leopard","name":"Леопард","description":"Фактурный дизайн с леопардовым принтом."},
+      {"id":"classic-mountain","name":"Гора","description":"Горный пейзаж в розово-фиолетовой палитре."},
+      {"id":"classic-comet","name":"Комета","description":"Яркий мультяшный дизайн с кометой на синем фоне."},
+      {"id":"classic-aurora","name":"Северное сияние","description":"Зелёное северное сияние над тёмным горизонтом."},
+      {"id":"classic-nature","name":"Природа","description":"Иллюстрация с растениями, птицей и цветами."},
+      {"id":"classic-planet","name":"Планета","description":"Розовая планета и зелёная звезда на синем фоне."},
+      {"id":"classic-ice","name":"Лёд","description":"Абстрактная ледяная фактура в холодных голубых оттенках."}
+    ]},
+    {"id":"birch","name":"Берёза","description":"Дизайн с берёзовыми стволами","designs":[
+      {"id":"birch-black","name":"Берёзовая роща","description":"Белые берёзовые стволы на чёрном фоне."}
+    ]}
+  ],
+  "stickers": [
+    {"id":"sticker","name":"Платёжный стикер","description":"Стикер Ozon Банка","designs":[
+      {"id":"sticker-rooster","name":"Петушок","description":"Красный прозрачный стикер в форме петушка."}
+    ]}
+  ]
+}
